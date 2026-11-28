@@ -2,7 +2,7 @@
 const options=(rows)=>rows.map(([value,label,ur])=>({value,label,ur:ur||label}));
 export const GROUPS=options([
  ['sets','Suits & sets','سوٹ اور سیٹ'],['upperwear','Upperwear / tops','قمیض اور کرتے'],
- ['lowerwear','Lowerwear / bottoms','شلوار اور پاجامے'],['layers','Waistcoats & outerwear','واسکٹ اور شیروانی'],['accessories','Dupattas & shawls','دوپٹے اور شالیں']
+ ['lowerwear','Lowerwear / bottoms','شلوار اور پاجامے'],['layers','Abayas & outerwear','عبایا اور بیرونی لباس'],['accessories','Dupattas & shawls','دوپٹے اور شالیں']
 ]);
 const types=(group,rows)=>rows.map(([value,label,ur,parts])=>({value,label,ur,group,parts:parts||[value]}));
 export const GARMENTS=[
@@ -29,7 +29,7 @@ export const GARMENTS=[
  ['churidar','Churidar','چوڑی دار پاجامہ'],['trousers','Straight trousers','سیدھے ٹراؤزر'],['cigarette-pants','Cigarette trousers','سگریٹ پینٹ'],
  ['palazzo','Palazzo trousers','پلازو'],['culottes','Culottes','کیولٹس'],['gharara','Gharara','غرارہ'],['sharara','Sharara','شرارہ'],['lehenga','Lehenga / skirt','لہنگا']
  ]),
- ...types('layers',[['waistcoat','Waistcoat / koti','واسکٹ'],['sherwani','Sherwani','شیروانی'],['achkan','Achkan','اچکن']]),
+ ...types('layers',[['abaya','Abaya','عبایا'],['open-abaya','Open abaya','کھلا عبایا'],['waistcoat','Waistcoat / koti','واسکٹ'],['sherwani','Sherwani','شیروانی'],['achkan','Achkan','اچکن']]),
  ...types('accessories',[['dupatta','Dupatta','دوپٹہ'],['shawl','Shawl / chadar','شال'],['stole','Stole','اسٹول']]),
  ...GROUPS.map(g=>({value:g.value+'-other',label:'Other / custom '+(g.value==='sets'?'set':'piece'),ur:'دیگر',group:g.value,parts:[]}))
 ];
@@ -47,6 +47,10 @@ export const OPTIONS={
  length:options([['short','Short length'],['knee','Knee length'],['calf','Calf length'],['ankle','Ankle length'],['floor','Floor length']]),
  care:options([['label','Follow the garment care label.'],['hand-wash','Gentle hand wash separately in cold water.'],['machine','Gentle machine wash according to the care label.'],['dry-clean','Dry clean only.']])
 };
+
+// Interface vocabulary; seller facts keep explicit English fallbacks.
+const urduOptions={"fabric": ["لان", "سوتی کپڑا", "کیمبرک", "کھدر", "لینن", "کرنڈی", "واش اینڈ ویئر", "وسکوز / ریون", "شیفون", "آرگنزا", "جارجٹ", "ریشم", "را سلک", "ساٹن", "مخمل", "جیکارڈ", "ڈوبی", "جالی", "وائل", "ملا جلا کپڑا", "دیگر / مختلف کپڑے"], "colour": ["سیاہ", "سفید", "عاجی", "بیج", "بھورا", "نیلا", "گہرا نیلا", "نیلگوں سبز", "سبز", "زمردی", "ہلکا سبز", "سرخ", "عنابی", "گلابی", "گلابی مائل", "آڑو جیسا", "جامنی", "پیلا", "سرسوں", "نارنجی", "سرمئی", "سنہری", "چاندی جیسا", "کئی رنگ", "دوسرا رنگ"], "work": ["سادہ", "چھپا ہوا", "کڑھائی", "پرنٹ اور کڑھائی", "بلاک پرنٹ", "بُنا ہوا نقش", "بناوٹ دار", "آرائش", "لیس کی تفصیل"], "occasion": ["روزمرہ", "دفتر", "عید", "تہوار", "مہندی", "شادی میں شرکت", "رسمی تقریب", "عروسی"], "fit": ["معمول کا فٹ", "آرام دہ فٹ", "چست فٹ", "ڈھیلا فٹ", "اے لائن", "گھیردار"], "sleeves": ["پوری آستین", "تین چوتھائی آستین", "آدھی آستین", "بغیر آستین"], "neckline": ["گول گلا", "وی گلا", "بین کالر", "شرٹ کالر", "کشتی نما گلا", "چوکور گلا"], "length": ["چھوٹی لمبائی", "گھٹنے تک", "پنڈلی تک", "ٹخنے تک", "زمین تک"], "care": ["لباس پر دی گئی دیکھ بھال کی ہدایات پر عمل کریں۔", "ٹھنڈے پانی میں الگ سے نرمی کے ساتھ ہاتھ سے دھوئیں۔", "لیبل کی ہدایات کے مطابق مشین میں نرمی سے دھوئیں۔", "صرف ڈرائی کلین کریں۔"]};
+for(const [key,values] of Object.entries(urduOptions))OPTIONS[key].forEach((option,index)=>{option.ur=values[index];});
 export const SIZES=['XS','S','M','L','XL','XXL','XXXL','One size','Made to measure'];
 export const emptyProduct=()=>({group:'',type:'',audience:'',stitching:'',fabric:'',fabricNotes:'',colour:'',colourNotes:'',work:'',occasion:'',fit:'',sleeves:'',neckline:'',length:'',care:'',customType:'',components:[],sizes:[],customSizes:'',measurements:''});
 export const label=(list,value,lang='en')=>{const o=list.find(x=>x.value===value);return o?(lang==='ur'?o.ur:o.label):'';};

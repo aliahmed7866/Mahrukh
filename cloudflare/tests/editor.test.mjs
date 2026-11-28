@@ -93,3 +93,13 @@ test('adding a similar piece keeps its details but starts hidden with a new ID',
  assert.match(c.$('[data-field="items.5.title"]').value,/copy/);assert.equal(c.$('[data-field="items.5.visible"]').checked,false);assert.equal(c.$('[data-product=type]').value,'shalwar');
  c.click('[data-save-action=save]');await c.tick();const doc=JSON.parse(c.DB.raw.prepare('SELECT draft FROM site').get().draft);assert.notEqual(doc.items[4].id,doc.items[5].id);assert.equal(doc.items[5].visible,false);
 });
+
+test('Urdu product facts and policies save privately and keep RTL editor controls',async()=>{
+ const c=await editor();startProduct(c,'layers','abaya');
+ for(const [key,value] of Object.entries({fabricUr:'سوتی کپڑا',includesUr:'صرف عبایا',careUr:'لیبل کے مطابق دھوئیں',measurementsUr:'لمبائی کی تصدیق کریں',altUr:'عبایا کی سامنے سے تصویر'})){
+  const selector=`[data-field="items.4.${key}"]`;c.fill(selector,value);assert.equal(c.$(selector).dir,'rtl');assert.equal(c.$(selector).lang,'ur');
+ }
+ c.click('[data-tab=contact]');c.fill('[data-field="copy.ur.delivery"]','ترسیل کا خرچ پہلے معلوم کریں۔');c.fill('[data-field="copy.ur.returns"]','واپسی کی شرائط پہلے معلوم کریں۔');
+ c.click('[data-save-action=save]');await c.tick();const row=c.DB.raw.prepare('SELECT draft,published FROM site').get(),draft=JSON.parse(row.draft);
+ assert.equal(draft.items[4].fabricUr,'سوتی کپڑا');assert.equal(draft.items[4].product.type,'abaya');assert.equal(draft.copy.ur.delivery,'ترسیل کا خرچ پہلے معلوم کریں۔');assert.equal(JSON.parse(row.published).items.length,4);
+});

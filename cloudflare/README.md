@@ -86,3 +86,27 @@ npx wrangler@4.163.0 deploy
 `npm test` verifies uploaded JPEG response bodies byte for byte using D1-style BLOB arrays, as well as Worker routes, auth boundaries, one-time setup, session revocation, private drafts, publishing, stale revisions, bounded uploads, media visibility, catalogue gates, safe rendering and editor interactions. The legacy Flask tests remain under `tests/`.
 
 Visual review of the deployed public website covers the hero, collection search, saved pieces, detail views, photo enlargement and Urdu navigation. Fluent Urdu proofreading remains advisable before a commercial launch. All artwork is a contemporary original interpretation; it is not presented as an authenticated historical pattern or an artisan-made product.
+
+## Bilingual browsing release · 28 November 2026
+
+The compact language menu shows the active language and offers **English / اردو** on desktop and mobile. An explicit choice sets only `mahrukh_language`, a Secure, HttpOnly, SameSite=Lax preference cookie lasting up to one year. It does not replace the owner session. Public HTML remains `no-store` and varies by cookie. URLs continue to select a language when cookies are unavailable.
+
+Collection search now covers stored English and Urdu descriptions and facts, with Urdu character/diacritic normalization. Category values are stable across languages. Availability filters and catalogue price sorting work on the server without JavaScript and update immediately when JavaScript is available. Unknown prices appear last. Search, filters, saved-only view and selected enquiry size survive language changes; product links carry collection context and the back link restores it. Saved pieces remain local to the browser and never reserve stock.
+
+Product photos display uncropped. Product pages show availability, reference, measurement notes, guidance and clear delivery/return fallbacks. Where the seller has supplied sizes, customers can include a size in their WhatsApp draft. This is an enquiry preference, **not a stock reservation**. Urdu drafts include the same product reference and size. General contact, help, privacy, errors, button feedback and controlled garment vocabulary are translated too. Abaya and open-abaya choices are available in the existing garment builder.
+
+The studio now accepts Urdu fabric, included pieces, care, measurement notes, custom category and photo descriptions alongside the existing Urdu title and description. Contact settings expose Urdu policies directly. The publishing desk identifies missing product facts and Urdu fallbacks. Existing records load with empty optional fields; no database migration, reseeding or content overwrite is needed. Missing seller translations display an **English** label with English language/direction markup. New translations are a release candidate pending fluent review.
+
+### Cost boundaries
+
+This release uses only the existing Worker and D1 binding, which support Cloudflare's Free plan. It creates no paid subscription, database, R2 bucket, image service, analytics service or other resource. Logs/Logpush stay disabled; existing secrets, domain routes and storage are preserved. Static responses support ETag revalidation without querying D1. Photos retain the existing application cap of 100 files / 15 MB.
+
+Workers Free has an account-wide 100,000 requests/day and 10 ms CPU budget; D1 Free enforces its daily query limits rather than billing overages. These are **account-wide** allowances shared with other apps. This deployment does not change another app or the account plan. The connected API could read Worker configuration but did not have Billing Read permission, so the account's subscription status could not be independently verified. Do not interpret `usage_model: standard` as evidence of either Free or Paid. Confirm Workers Free in the account dashboard if the account plan has previously been changed. No upgrade is required by this code.
+
+Official references checked 28 November 2026: [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [D1 limits and free-tier behaviour](https://developers.cloudflare.com/d1/reference/faq/).
+
+### Verification and human review
+
+Automated checks cover server and browser filtering, bilingual search, unknown-price ordering, English fallback markup, metadata escaping, size-specific enquiries, cookie/session separation, no-JavaScript forms, blocked browser storage, keyboard Escape/focus, saved-list continuity and asset revalidation, alongside the existing owner authentication, upload privacy and atomic publication tests. The independent Flask regression suite and 28-page static preview are checked too.
+
+Before treating the Urdu copy as final, ask a fluent reviewer to inspect `/collection?lang=ur`, a real product, `/fabric-and-fit?lang=ur`, `/privacy?lang=ur` and an unsent WhatsApp draft. Review garment terminology, tone, line wrapping, English fallbacks, mixed-script references and the unchanged size codes. Record reviewer/date and requested corrections in the pull request. Android Chrome/Termux must still be checked on the owner's actual device; this workspace has not inspected that phone.

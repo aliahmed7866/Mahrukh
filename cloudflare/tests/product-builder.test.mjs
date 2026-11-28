@@ -33,7 +33,7 @@ test('legacy entries stay unchanged and builder details round-trip through valid
  const doc=structuredClone(defaults),p=product('lowerwear','pajama',{audience:'men',stitching:'ready',fabric:'cotton',colour:'white'});
  doc.items.push({...defaults.items[0],...buildDescription(p),id:'pajama',kind:'piece',image:'/media/'+crypto.randomUUID(),product:p});
  const saved=validateDocument(doc);assert.deepEqual(saved.items.at(-1).product,p);
- const home=renderPage(saved).html;assert.match(home,/data-category="Lowerwear \/ bottoms"/);assert.match(home,/Pajama \/ pyjama/);
+ const home=renderPage(saved).html;assert.match(home,/data-category="lowerwear"/);assert.match(home,/Pajama \/ pyjama/);
  const detail=renderPage(saved,{path:'/piece/pajama'}).html;assert.match(detail,/<dt>Garment<\/dt><dd>Pajama \/ pyjama/);assert.match(detail,/<dt>For<\/dt><dd>Men/);
  assert.match(renderPage(saved,{lang:'ur'}).html,/شلوار اور پاجامے/);
 });

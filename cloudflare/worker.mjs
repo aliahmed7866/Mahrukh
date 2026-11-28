@@ -36,7 +36,7 @@ async function route(request,env){
   return new Response(null,{status:308,headers:{Location:primary.href,'Cache-Control':'no-store'}});
  }
  if(request.method==='POST'&&(request.headers.get('Origin')!==url.origin||request.headers.get('Sec-Fetch-Site')==='cross-site'))throw new InputError('Use the studio on this website to make changes.',403);
- if(path==='/health')return json({ok:!!(await env.DB.prepare('SELECT id FROM site WHERE id=1').first()),version:'1.0.0'});
+ if(path==='/health')return json({ok:!!(await env.DB.prepare('SELECT id FROM site WHERE id=1').first()),version:'1.1.0'});
  if(request.method==='POST'&&['/api/login','/api/setup'].includes(path)){
   await rateLimit(request,env);const b=await bodyJSON(request);if(typeof b.password!=='string'||b.password.length<12||b.password.length>128)throw new InputError('Use a password of 12–128 characters.');
   if(path==='/api/setup'){if(typeof b.token!=='string'||!/^[a-f0-9]{64}$/.test(b.token))throw new InputError('Use your private setup link.',403);const salt=token(),pw=await passwordHash(b.password,salt);const row=await env.DB.prepare('INSERT INTO owner(id,password,salt) SELECT 1,?,? FROM setup WHERE id=1 AND token_hash=? AND expires>? AND NOT EXISTS(SELECT 1 FROM owner) ON CONFLICT(id) DO NOTHING').bind(pw,salt,await hash(b.token),Date.now()).run();if(!row.meta.changes)throw new InputError('This setup link has expired or has already been used.',403);await env.DB.prepare('DELETE FROM setup WHERE id=1').run();}
@@ -67,12 +67,18 @@ async function route(request,env){
  if(request.method==='POST')return json({error:'Not found'},404);
  if(path.startsWith('/media/')){const row=await state(env);const visible=row.published.items.some(x=>x.visible&&x.image===path);if(!visible&&!await session(request,env))return new Response('Not found',{status:404});const media=await env.DB.prepare('SELECT bytes FROM media WHERE id=?').bind(path.slice(7)).first();if(!media)return new Response('Not found',{status:404});// D1 reads BLOBs as number arrays; Response needs binary bytes.
  const bytes=Array.isArray(media.bytes)?Uint8Array.from(media.bytes):media.bytes;return new Response(bytes,{headers:{'Content-Type':'image/jpeg','Cache-Control':'no-store'}});}
- if(assets[path]){const a=assets[path],bytes=Uint8Array.from(atob(a.body),x=>x.charCodeAt(0));return new Response(bytes,{headers:{'Content-Type':a.type,'Cache-Control':'public,max-age=0,must-revalidate','ETag':a.etag}});}
+ if(assets[path]){const a=assets[path];if(request.headers.get('If-None-Match')?.split(',').map(x=>x.trim()).includes(a.etag))return new Response(null,{status:304,headers:{'ETag':a.etag,'Cache-Control':'public,max-age=0,must-revalidate'}});const bytes=Uint8Array.from(atob(a.body),x=>x.charCodeAt(0));return new Response(bytes,{headers:{'Content-Type':a.type,'Cache-Control':'public,max-age=0,must-revalidate','ETag':a.etag}});}
  if(['/studio','/admin'].includes(path))return html(renderStudio());
  if(path==='/robots.txt')return new Response(`User-agent: *\nDisallow: /studio\nDisallow: /admin\nDisallow: /api/\nDisallow: /preview\nSitemap: ${url.origin}/sitemap.xml`,{headers:{'Content-Type':'text/plain'}});
  const row=await state(env);
  if(path==='/sitemap.xml'){const paths=['/','/collection','/our-roots','/contact','/fabric-and-fit',...row.published.items.filter(x=>x.visible).map(x=>'/piece/'+x.id)];return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map(p=>`<url><loc>${url.origin}${p}</loc></url>`).join('')}</urlset>`,{headers:{'Content-Type':'application/xml'}});}
  const preview=path==='/preview';if(preview)await requireOwner(request,env);
- const page=renderPage(preview?row.draft:row.published,{path:preview?'/':path,lang:url.searchParams.get('lang')==='ur'?'ur':'en',preview,origin:url.origin});return html(page.html,page.status);
+ const explicit=url.searchParams.get('lang');
+ const remembered=request.headers.get('Cookie')?.match(/(?:^|;\s*)mahrukh_language=(en|ur)(?:;|$)/)?.[1];
+ const lang=['en','ur'].includes(explicit)?explicit:remembered||'en';
+ const page=renderPage(preview?row.draft:row.published,{path:preview?'/':path,lang,preview,origin:url.origin,params:url.searchParams});
+ const response=html(page.html,page.status);response.headers.set('Content-Language',lang);response.headers.set('Vary','Cookie');
+ if(['en','ur'].includes(explicit)&&request.method==='GET')response.headers.set('Set-Cookie',`mahrukh_language=${lang}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=31536000`);
+ return response;
 }
 export default {async fetch(request,env){let response;try{response=await route(request,env);}catch(error){response=json({error:error instanceof InputError?error.message:'Something went wrong. Please try again.'},error instanceof InputError?error.status:500);}const headers=new Headers(response.headers);headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','no-referrer');headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');headers.set('X-Frame-Options','DENY');headers.set('Strict-Transport-Security','max-age=31536000');headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");return new Response(request.method==='HEAD'?null:response.body,{status:response.status,headers});}};
