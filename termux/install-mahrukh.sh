@@ -33,12 +33,18 @@ if [ -z "${PREFIX:-}" ] || ! command -v sv >/dev/null 2>&1; then
 fi
 SERVICE_DIR="$PREFIX/var/service/mahrukh"
 mkdir -p "$SERVICE_DIR"
-# Keep an existing service down during changes; do not restart other applications.
-if [ -f "$SERVICE_DIR/run" ]; then
-  sv down "$SERVICE_DIR" || { echo 'Could not stop the existing Mahrukh service.'; exit 1; }
+command -v flock >/dev/null || pkg install -y util-linux
+exec 8>"$SERVICE_DIR/.control.lock"
+flock -w 20 8
+# Migrate a Stop issued by an older hub (runsv's wanted-state byte is "d").
+if [ -r "$SERVICE_DIR/supervise/status" ] && [ "$(dd if="$SERVICE_DIR/supervise/status" bs=1 skip=17 count=1 2>/dev/null)" = d ]; then
+  touch "$SERVICE_DIR/down"
 fi
-"$SHOP_DIR/.venv/bin/python" "$SHOP_DIR/register.py" --check-port
-"$SHOP_DIR/.venv/bin/python" - "$SERVICE_DIR/run" "$SHOP_DIR" "$MAHRUKH_DATA" <<'PY'
+# Check a new binding before replacing the launcher of a working installation.
+if [ ! -e "$SERVICE_DIR/down" ] && ! [[ "$(sv status "$SERVICE_DIR" 2>/dev/null || true)" == run:* ]]; then
+  "$SHOP_DIR/.venv/bin/python" "$SHOP_DIR/register.py" --check-port
+fi
+"$SHOP_DIR/.venv/bin/python" - "$SERVICE_DIR/run.new" "$SHOP_DIR" "$MAHRUKH_DATA" <<'PY'
 from pathlib import Path
 import shlex
 import sys
@@ -46,6 +52,11 @@ run, folder, data = sys.argv[1:]
 Path(run).write_text('#!/data/data/com.termux/files/usr/bin/bash\nexec 2>&1\numask 077\ncd ' + shlex.quote(folder) + '\nexport MAHRUKH_INSTANCE=' + shlex.quote(data) + '\nexec .venv/bin/python run.py\n')
 Path(run).chmod(0o700)
 PY
-sv-enable mahrukh
-sv up "$SERVICE_DIR"
+mv "$SERVICE_DIR/run.new" "$SERVICE_DIR/run"
+if [ -e "$SERVICE_DIR/down" ]; then
+  echo "Mahrukh updated. It remains off."
+  exit 0
+fi
+sv -w 10 restart "$SERVICE_DIR"
+flock -u 8
 "$SHOP_DIR/.venv/bin/python" "$SHOP_DIR/register.py" --health

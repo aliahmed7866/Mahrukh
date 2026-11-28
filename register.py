@@ -1,5 +1,6 @@
 """Register Mahrukh with the existing AYCF hub without changing other apps."""
 from pathlib import Path
+import fcntl
 import json
 import os
 import socket
@@ -12,30 +13,34 @@ ROOT = Path(__file__).resolve().parent
 
 
 def merge_registry(path, port):
-    payload = json.loads(path.read_text()) if path.exists() else {'apps': []}
-    if not isinstance(payload, dict) or not isinstance(payload.get('apps'), list):
-        raise ValueError('Invalid hub registry; refusing to overwrite it.')
-    if any(not isinstance(a, dict) or not a.get('id') for a in payload['apps']):
-        raise ValueError('Invalid hub app entry; refusing to overwrite it.')
-    collisions = [a['id'] for a in payload['apps'] if a['id'] != 'mahrukh' and str(a.get('port')) == str(port)]
-    if collisions:
-        raise ValueError(f'Port {port} is registered to {", ".join(collisions)}. Choose another port with setup.py.')
-    # Preserve hub defaults on the first registration, including apps not currently running.
-    entry = dict(id='mahrukh', name='Mahrukh', icon='✦', accent='amber',
-                 description='Pakistani clothing, collections and WhatsApp orders', service='mahrukh',
-                 port=port, health_url=f'http://127.0.0.1:{port}/health', open_url=f'http://127.0.0.1:{port}',
-                 install_command=['bash', str(ROOT / 'termux/install-mahrukh.sh')])
-    existing = next((a for a in payload['apps'] if a['id'] == 'mahrukh'), {})
-    entry = {**existing, **entry}
-    payload['apps'] = [entry if a['id'] == 'mahrukh' else a for a in payload['apps']]
-    if not existing:
-        payload['apps'].append(entry)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as handle:
-        json.dump(payload, handle, indent=2)
-        handle.write('\n')
-    os.chmod(handle.name, 0o600)
-    os.replace(handle.name, path)
+    with path.with_name(path.name + ".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        payload = json.loads(path.read_text()) if path.exists() else {'apps': []}
+        if not isinstance(payload, dict) or not isinstance(payload.get('apps'), list):
+            raise ValueError('Invalid hub registry; refusing to overwrite it.')
+        if any(not isinstance(a, dict) or not a.get('id') for a in payload['apps']):
+            raise ValueError('Invalid hub app entry; refusing to overwrite it.')
+        collisions = [a['id'] for a in payload['apps'] if a['id'] != 'mahrukh' and str(a.get('port')) == str(port)]
+        if collisions:
+            raise ValueError(f'Port {port} is registered to {", ".join(collisions)}. Choose another port with setup.py.')
+        # Preserve hub defaults on the first registration, including apps not currently running.
+        entry = dict(id='mahrukh', name='Mahrukh', icon='✦', accent='amber',
+                     working_dir=str(ROOT), update_branch='main', update_command=['bash', str(ROOT / 'termux/update.sh')],
+                     description='Pakistani clothing, collections and WhatsApp orders', service='mahrukh',
+                     port=port, health_url=f'http://127.0.0.1:{port}/health', open_url=f'http://127.0.0.1:{port}',
+                     install_command=['bash', str(ROOT / 'termux/install-mahrukh.sh')])
+        existing = next((a for a in payload['apps'] if a['id'] == 'mahrukh'), {})
+        entry = {**existing, **entry}
+        payload['apps'] = [entry if a['id'] == 'mahrukh' else a for a in payload['apps']]
+        if not existing:
+            payload['apps'].append(entry)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as handle:
+            json.dump(payload, handle, indent=2)
+            handle.write('\n')
+        os.chmod(handle.name, 0o600)
+        os.replace(handle.name, path)
 
 
 if __name__ == '__main__':

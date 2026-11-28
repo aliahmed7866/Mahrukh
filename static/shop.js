@@ -112,3 +112,20 @@
     finally { cartPending = false; buttons.forEach(([button, disabled]) => button.disabled = disabled); }
   });
 })();
+
+const studioSearch = document.getElementById('studio-search');
+if (studioSearch) {
+  const rows = [...document.querySelectorAll('[data-product-search]')];
+  const result = document.getElementById('studio-results');
+  studioSearch.parentElement.hidden = false;
+  studioSearch.addEventListener('input', () => {
+    const term = studioSearch.value.trim().toLocaleLowerCase();
+    let matches = 0;
+    for (const row of rows) {
+      row.hidden = !row.dataset.productSearch.toLocaleLowerCase().includes(term);
+      if (!row.hidden) matches++;
+    }
+    result.hidden = !term;
+    result.textContent = matches + (matches === 1 ? ' piece found' : ' pieces found');
+  });
+}
