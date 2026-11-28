@@ -46,12 +46,12 @@ async function route(request,env){
  if(path==='/api/session'){const s=await session(request,env);return json({signedIn:!!s,csrf:s?.csrf||''});}
  if(path.startsWith('/api/')){
   const s=await requireOwner(request,env);
-  if(path==='/api/validate'&&request.method==='POST')return json({document:validateDocument((await bodyJSON(request)).document)});
+  if(path==='/api/validate'&&request.method==='POST')return json({document:validateDocument((await bodyJSON(request)).document,{publishing:false})});
   if(path==='/api/site'&&request.method==='GET'){const row=await state(env);return json({...row,fields:COPY_FIELDS,arts:ARTS,artwork:ARTWORK,sections:SECTIONS});}
   if(path==='/api/history'&&request.method==='GET'){const r=await env.DB.prepare('SELECT version,document,created_at FROM history ORDER BY version DESC').all();return json(r.results.map(x=>({...x,document:JSON.parse(x.document)})));}
   if(path==='/api/media'&&request.method==='GET'){const r=await env.DB.prepare('SELECT id,size FROM media ORDER BY created_at DESC').all();return json(r.results);}
   if(path==='/api/site'&&request.method==='POST'){
-   const b=await bodyJSON(request);if(!Number.isSafeInteger(b.version)||!['save','publish'].includes(b.action))throw new InputError('Reload before saving.');const doc=validateDocument(b.document);
+   const b=await bodyJSON(request);if(!Number.isSafeInteger(b.version)||!['save','publish'].includes(b.action))throw new InputError('Reload before saving.');const doc=validateDocument(b.document,{publishing:b.action==='publish'});
    for(const img of new Set(doc.items.map(x=>x.image).filter(Boolean))){if(!await env.DB.prepare('SELECT id FROM media WHERE id=?').bind(img.slice(7)).first())throw new InputError('One of these photos is unavailable. Upload it again.');}
    const serialized=JSON.stringify(doc);const result=await env.DB.prepare('UPDATE site SET draft=?,published=CASE WHEN ?=1 THEN ? ELSE published END,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE id=1 AND version=?').bind(serialized,b.action==='publish'?1:0,serialized,b.version).run();if(!result.meta.changes)throw new InputError('The website changed in another tab. Export your edits before reloading; your changes are still here.',409);return json(await state(env));
   }

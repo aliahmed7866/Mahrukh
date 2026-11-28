@@ -107,3 +107,18 @@ test('mode validation, visibility and safe escaped seller content',()=>{let doc=
 test('portfolio and sold-out pieces never expose order buttons',()=>{const doc=newDoc();doc.whatsapp='923001234567';doc.items[0].kind='piece';doc.items[0].image='/media/'+crypto.randomUUID();doc.items[0].price=1000;let page=renderPage(doc,{path:'/piece/indigo-stories'}).html;assert.doesNotMatch(page,/Ask about this piece|PKR 1,000/);doc.mode='enquiries';page=renderPage(doc,{path:'/piece/indigo-stories'}).html;assert.match(page,/Ask about this piece/);assert.doesNotMatch(page,/PKR 1,000/);doc.items[0].status='Sold out';assert.doesNotMatch(renderPage(doc,{path:'/piece/indigo-stories'}).html,/Ask about this piece/);});
 test('logout revokes sessions; password changes revoke all sessions',async()=>{const env=fixture(),auth=await signIn(env);let r=await call(env,'/api/password',{...auth,method:'POST',body:{current:password,password:'a different long password'}});assert.equal(r.status,200);assert.equal((await call(env,'/api/site',auth)).status,401);r=await call(env,'/api/login',{method:'POST',body:{password:'a different long password'}});const data=await r.json(),auth2={cookie:r.headers.get('Set-Cookie').split(';')[0],csrf:data.csrf};assert.equal((await call(env,'/api/logout',{...auth2,method:'POST',body:{}})).status,200);assert.equal((await call(env,'/api/site',auth2)).status,401);});
 test('oversized payload, missing photo and repeated login abuse are rejected',async()=>{const env=fixture(),auth=await signIn(env);assert.equal((await call(env,'/api/site',{...auth,method:'POST',body:'x'.repeat(450001)})).status,413);const doc=newDoc();doc.items[0].image='/media/'+crypto.randomUUID();assert.equal((await call(env,'/api/site',{...auth,method:'POST',body:{document:doc,version:1,action:'save'}})).status,400);for(let i=0;i<13;i++)await call(env,'/api/login',{method:'POST',body:{password:'bad'}});assert.equal((await call(env,'/api/login',{method:'POST',body:{password}})).status,429);});
+test('private draft validation accepts unfinished setup without weakening publish or content validation',async()=>{
+ const env=fixture(),auth=await signIn(env),doc=newDoc();doc.mode='catalogue';
+ const imported=await call(env,'/api/validate',{...auth,method:'POST',body:{document:doc}});
+ assert.equal(imported.status,200);assert.equal((await imported.json()).document.mode,'catalogue');
+ const state=await(await call(env,'/api/site',auth)).json();
+ const save=await call(env,'/api/site',{...auth,method:'POST',body:{action:'save',version:state.version,document:doc}});
+ assert.equal(save.status,200);const saved=await save.json();assert.equal(saved.published.mode,'portfolio');
+ const publish=await call(env,'/api/site',{...auth,method:'POST',body:{action:'publish',version:saved.version,document:doc,publishing:false}});
+ assert.equal(publish.status,400);assert.match(await publish.text(),/WhatsApp/);
+ for(const invalid of [Object.assign(newDoc(),{whatsapp:'not a number'}),Object.assign(newDoc(),{items:[{...doc.items[0],price:-1}]}),Object.assign(newDoc(),{items:[{...doc.items[0],image:'https://example.com/photo.jpg'}]})]){
+  const result=await call(env,'/api/site',{...auth,method:'POST',body:{action:'save',version:saved.version,document:invalid}});
+  assert.equal(result.status,400);
+ }
+ assert.throws(()=>validateDocument(doc),/WhatsApp/);
+});

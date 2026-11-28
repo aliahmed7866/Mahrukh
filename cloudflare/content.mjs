@@ -46,7 +46,7 @@ for(const item of defaults.items)item.storyUr=studyUrdu[item.id];
 export class InputError extends Error {constructor(message,status=400){super(message);this.status=status;}}
 const demand=(ok,msg)=>{if(!ok)throw new InputError(msg);};
 function str(value,label,max,required=false){demand(typeof value==='string',`${label} must be text.`);const s=value.trim();demand(s.length<=max&&(!required||s),`${label}: enter ${required?'1–':'up to '}${max} characters.`);return s;}
-export function validateDocument(input){
+export function validateDocument(input,{publishing=true}={}){
  demand(input&&typeof input==='object'&&!Array.isArray(input),'Enter your website content.');
  demand(MODES.includes(input.mode),'Choose a website mode.');demand(['noir','indigo','rose'].includes(input.palette),'Choose a colour palette.');demand(ARTS.includes(input.heroArt),'Choose a hero illustration.');
  demand(Array.isArray(input.sections)&&input.sections.length>0&&input.sections.length<=4&&new Set(input.sections).size===input.sections.length&&input.sections.every(s=>SECTIONS.includes(s)),'Choose each homepage section at most once.');
@@ -57,8 +57,8 @@ export function validateDocument(input){
  const copy={en:{},ur:{}};for(const lang of ['en','ur'])for(const [key,[label,max]] of Object.entries(COPY_FIELDS))copy[lang][key]=str(input.copy?.[lang]?.[key],`${label} (${lang})`,max,lang==='en'&&['title','accent','intro','collectionTitle','storyTitle','contactTitle'].includes(key));
  demand(Array.isArray(input.items)&&input.items.length<=60,'Keep up to 60 portfolio entries.');const ids=new Set();
  const items=input.items.map(x=>{demand(x&&/^[a-z0-9][a-z0-9-]{0,59}$/.test(x.id)&&!ids.has(x.id),'Use a unique entry ID.');ids.add(x.id);demand(ARTS.includes(x.art),'Choose an illustration.');demand(['study','piece'].includes(x.kind),'Choose art study or real piece.');demand(['Available','By request','Sold out'].includes(x.status),'Choose availability.');demand(typeof x.visible==='boolean','Choose visibility.');demand(Number.isSafeInteger(x.price)&&x.price>=0&&x.price<=10000000,'Enter a whole PKR price, or 0 for price on request.');const out={id:x.id,art:x.art,kind:x.kind,price:x.price,status:x.status,visible:x.visible};for(const [key,max] of Object.entries({title:100,titleUr:100,category:40,summary:400,summaryUr:400,story:3000,storyUr:3000,image:80,alt:300,sizes:200,fabric:200,care:600,includes:400}))out[key]=str(key==='storyUr'?(x[key]??''):x[key],key,max,['title','category','alt'].includes(key));demand(!out.image||/^\/media\/[a-f0-9-]{36}$/.test(out.image),'Choose an uploaded photo.');if(out.kind==='piece'&&out.visible)demand(out.image,`Add a real photograph to ${out.title}, or switch off “Show on website” to save it privately.`);if(x.product!==undefined){try{out.product=validateProduct(x.product);}catch(error){throw new InputError(error.message);}}return out;});
- if(input.mode!=='portfolio')demand(whatsapp&&input.showContact,'Add a public WhatsApp number before enabling enquiries or the catalogue.');
- if(input.mode==='catalogue')demand(copy.en.delivery&&copy.en.returns,'Add delivery and returns information before enabling the catalogue.');
+ if(publishing&&input.mode!=='portfolio')demand(whatsapp&&input.showContact,'Add a public WhatsApp number before enabling enquiries or the catalogue.');
+ if(publishing&&input.mode==='catalogue')demand(copy.en.delivery&&copy.en.returns,'Add delivery and returns information before enabling the catalogue.');
  return {mode:input.mode,palette:input.palette,heroArt:input.heroArt,sections:[...input.sections],whatsapp,instagram,email,showContact:input.showContact,copy,items};
 }
 export function publicDocument(doc){return {...doc,items:doc.items.filter(x=>x.visible),...(!doc.showContact?{whatsapp:'',instagram:'',email:''}:{})};}

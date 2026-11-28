@@ -93,3 +93,24 @@ test('adding a similar piece keeps its details but starts hidden with a new ID',
  assert.match(c.$('[data-field="items.5.title"]').value,/copy/);assert.equal(c.$('[data-field="items.5.visible"]').checked,false);assert.equal(c.$('[data-product=type]').value,'shalwar');
  c.click('[data-save-action=save]');await c.tick();const doc=JSON.parse(c.DB.raw.prepare('SELECT draft FROM site').get().draft);assert.notEqual(doc.items[4].id,doc.items[5].id);assert.equal(doc.items[5].visible,false);
 });
+test('unfinished catalogue can save and preview privately while publication stays gated',async()=>{
+ const c=await editor();c.click('[data-mode=catalogue]');
+ c.click('[data-tab=words]');c.fill('[data-field="copy.en.title"]','My unfinished collection');
+ c.click('[data-save-action=save]');await c.tick();
+ assert.match(c.$('#studio-status').textContent,/Draft saved privately/);
+ let row=c.DB.raw.prepare('SELECT * FROM site').get();
+ assert.equal(JSON.parse(row.draft).mode,'catalogue');
+ assert.equal(JSON.parse(row.draft).copy.en.title,'My unfinished collection');
+ assert.equal(JSON.parse(row.published).mode,'portfolio');
+ c.click('#preview-draft');await c.tick();assert.equal(c.opened[0].location,'/preview');
+ const preview=await c.w.fetch('/preview');assert.equal(preview.status,200);
+ assert.match(await preview.text(),/My unfinished collection/);
+ c.click('[data-save-action=publish]');c.click('#confirm-publish');await c.tick();
+ assert.match(c.$('#studio-status').textContent,/WhatsApp/);
+ c.click('[data-tab=contact]');c.fill('[data-field=whatsapp]','923001234567');
+ c.click('[data-save-action=save]');await c.tick();
+ assert.match(c.$('#studio-status').textContent,/Draft saved privately/);
+ c.click('[data-save-action=publish]');c.click('#confirm-publish');await c.tick();
+ assert.match(c.$('#studio-status').textContent,/delivery and returns/);
+ row=c.DB.raw.prepare('SELECT * FROM site').get();assert.equal(JSON.parse(row.published).mode,'portfolio');
+});
