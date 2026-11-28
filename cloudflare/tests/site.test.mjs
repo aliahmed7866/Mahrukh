@@ -18,6 +18,42 @@ test('studio loads its shared product builder as a JavaScript module',async()=>{
  const script=await(await call(env,'/studio.js')).text();
  assert.match(script,/from '\.\/product-builder\.mjs'/);
 });
+test('the preview language switch keeps private copy in view in both directions',async()=>{
+ const env=fixture(),auth=await signIn(env),draft=newDoc();
+ draft.copy.en.title='Private English fitting room';
+ draft.copy.ur.title='نجی اردو پیش منظر';
+ const saved=await call(env,'/api/site',{...auth,method:'POST',body:{document:draft,version:1,action:'save'}});
+ assert.equal(saved.status,200);
+ const switchLanguage=(html,from)=>{
+  const match=html.match(/<a class="language" href="([^"]+)"/);
+  assert.ok(match,'The page offers a language switch');
+  const target=new URL(match[1],origin+from);
+  assert.equal(target.origin,origin);
+  return target.pathname+target.search;
+ };
+ let path='/preview';
+ for(const lang of ['en','ur','en']){
+  const page=await call(env,path,auth);
+  assert.equal(page.status,200);
+  const html=await page.text();
+  assert.ok(html.includes('class="preview-banner"'));
+  assert.ok(html.includes(draft.copy[lang].title));
+  path=switchLanguage(html,path);
+ }
+ assert.equal((await call(env,path)).status,401);
+ for(const live of ['/','/collection','/piece/indigo-stories']){
+  const page=await call(env,live);
+  assert.equal(page.status,200);
+  const target=switchLanguage(await page.text(),live);
+  assert.equal(target,live+'?lang=ur');
+  const translated=await call(env,target);
+  assert.equal(translated.status,200);
+  const html=await translated.text();
+  assert.ok(html.includes('<html lang="ur"'));
+  assert.ok(!html.includes('class="preview-banner"'));
+  assert.ok(!html.includes(draft.copy.ur.title));
+ }
+});
 test('uploaded photographs return exact JPEG bytes from D1 for owner previews and published products',async()=>{
  const env=fixture(),auth=await signIn(env);
  const original=new Uint8Array(readFileSync(new URL('./fixtures/photo.jpg',import.meta.url)));
